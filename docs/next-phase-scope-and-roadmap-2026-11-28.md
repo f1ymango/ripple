@@ -530,13 +530,15 @@ chosen for readability and freedom to modify:
 | Role | Choice |
 |---|---|
 | Static assignment and ripple scan (Phase 0) | Our own NumPy code in [`lab/`](../lab/README.md) |
-| Fast dynamic engine (core) | Our own cell-transmission model in PyTorch, with capacity drop (needed for problem A: without it, metering shows little benefit) |
+| Fast dynamic engine (core) | Phase 0: our own NumPy cell transmission corridor with capacity drop. Phase 1: **decide after a spike** between UNsim (open, differentiable, JAX, route choice; found in the [tool survey](../lab/docs/tool-survey.md)) extended with capacity drop and levers, and our own engine in PyTorch |
 | Mesoscopic cross-check | UXsim |
 | Microscopic verification | SUMO |
 | Classic equilibrium checks | AequilibraE and the public TransportationNetworks test networks |
 | Real networks | OSMnx |
 | Learning | PyTorch Geometric; Gymnasium/PettingZoo interface; CleanRL |
-| Workflow | pytest, Jupyter, YAML scenario files; MLflow and JuPedSim later |
+| Scenarios | JSON files following the [Ripple scenario specification](../lab/docs/scenario-spec.md), built on GMNS |
+| Classical controllers on SUMO | sumoITScontrol (ALINEA, HERO, METALINE, speed limits) |
+| Workflow | pytest, Jupyter; MLflow and JuPedSim later |
 
 Licences of each borrowed tool are to be checked before it becomes a
 dependency.
@@ -548,7 +550,7 @@ environment, developed on short branches merged into `main` by pull request.
 The alpha stays in `src/` and under its tag. Whether `lab/` moves to its own
 repository is decided at the Phase 1 exit.
 
-### Phase 0 — Charter and headroom (about 4–6 weeks)
+### Phase 0 — Charter and headroom (closed 29 Nov 2026)
 
 - ~~Agree this scope~~ — done, section 10.
 - ~~**E0** (Braess detection)~~ — passed 28 Nov 2026; see
@@ -556,28 +558,35 @@ repository is decided at the Phase 1 exit.
 - Data anchor survey — first pass in
   [`lab/docs/data-sources.md`](../lab/docs/data-sources.md); recommends the
   Netherlands (NDW), which publishes matrix-sign (speed limit and lane) states.
-- Literature and tool survey to verify section 6 and look for prior open
-  multi-lever work.
-- Define the **scenario specification** (network, demand, behaviour model,
-  levers, objective, observation model, events).
+- ~~Literature and tool survey~~ — done 29 Nov 2026
+  ([`lab/docs/tool-survey.md`](../lab/docs/tool-survey.md)). The gap in
+  section 6 holds; UNsim, GMNS, sumoITScontrol and the I-24 speed-limit
+  dataset are pieces to build on.
+- ~~**Scenario specification**~~ — v0.1 done 29 Nov 2026
+  ([`lab/docs/scenario-spec.md`](../lab/docs/scenario-spec.md)), built on
+  GMNS; the E0 and E1 scenarios are files that reproduce the experiments
+  exactly.
 - ~~Minimal dynamic engine and **E1**~~ — done 28 Nov 2026; see
   [`lab/README.md`](../lab/README.md#e1-ramp-metering-headroom-problems-a-and-c).
   Local ALINEA metering saves about 4% of delay; the same peak without a
   capacity drop costs 2.6× less, so breakdown prevention is where the headroom
   is. **E1b** (done): an optimal-control lower bound confirms about 63% of
   delay is avoidable in principle; simple speed-limit feedback captures
-  19–30%. Next, **E1c**: a tighter bound with capacity drop, predictive
-  control and coordinated metering, plus a capacity-drop estimate from real
-  data. From E1b on, each experiment starts from a literature note in
-  `lab/docs/`.
-- Confirm the history available from the chosen anchor; if it is short, start
-  a small archiver early so data accumulates.
+  19–30%. **E1c** (tighter bound with capacity drop, predictive control,
+  coordinated metering) moves to Phase 3. From E1b on, each experiment starts
+  from a literature note in `lab/docs/`.
+- Not done, moved to the Phase 4 track: confirm how much history the data
+  anchor offers, and start an archiver if it is short.
 
-**Exit:** E0 passes (done); E1 shows headroom for A and C large enough to
-pursue.
+**Exit:** met. E0 passed; E1 and E1b show headroom for A and C (about 63% of
+delay avoidable in principle on the test corridor).
 
 ### Phase 1 — Ripple Lab v0.1: engine and benchmark (about 2–4 months)
 
+- **First step: engine spike.** Load the E1 scenario into UNsim, compare with
+  our corridor engine, and check what it lacks (capacity drop, signals,
+  metering, speed limits). Then decide: build on UNsim (JAX) or write our own
+  engine (PyTorch).
 - Vectorised, differentiable macroscopic engine with signals, metering, speed
   limits, lane capacity, closures and dynamic route choice.
 - Adapters for the mesoscopic engine and SUMO under the same scenario spec.
