@@ -1,0 +1,690 @@
+# Ripple after the alpha: scope, methodology and roadmap
+
+**Status:** working direction for Phase 0, agreed 28 Nov 2026 after discussion
+(decisions in section 10). Revise as the Phase 0 experiments report.
+**Phase:** this describes a possible *next* Ripple phase. It does not change any
+claim made by the [2026 alpha](../PROJECT_STATUS.md) or its
+[judge-facing snapshot](https://github.com/f1ymango/ripple/tree/judge-facing-2026-10-18).
+**Companion:** the post-competition audit in
+[`reports/Ripple runtime routing foundations.md`](../reports/Ripple%20runtime%20routing%20foundations.md)
+(25 Oct 2026) lists what the alpha did and did not prove. This document builds
+on it and widens the aim back to the original initiative.
+
+---
+
+## Summary
+
+Ripple started from one question: *if you change a road — close it, slow it,
+retime its lights — what happens to the whole network?* Sometimes the obvious
+change helps. Sometimes it moves the jam elsewhere, or makes everyone slower
+(Braess's paradox). Under competition time pressure the project narrowed into
+a single-corridor incident co-pilot with a language model in the middle. The
+next phase can return to the original aim without a deadline.
+
+The proposal in one paragraph:
+
+> Build **Ripple Lab**, an open-source system for **network-wide, multi-lever,
+> behaviour-aware traffic control**. It pairs a fast physics engine (conservation
+> of vehicles, queues and spillback) with a **learned world model** trained on
+> many simulated networks, and uses them for two things: a **ripple map** that
+> shows where a change to any control lever would spread across the network —
+> including counter-intuitive effects — and a **hierarchical controller** that
+> combines proven local feedback loops with a network-level supervisor. It is
+> developed simulation-first on an open benchmark, assuming full observability
+> and control, and then bridged to real data (starting with Hong Kong) by
+> relaxing those assumptions one at a time.
+
+Five ideas carry most of the weight:
+
+1. **Traffic is not unmodellable; it is unpredictable at fine scale and lawful
+   at coarse scale.** Control should lean on the lawful layer (conservation,
+   queues, network-level flow relationships) and on fast feedback, not on long,
+   detailed forecasts.
+2. **The original "unsupervised" idea was right in spirit.** Learning the
+   dynamics needs no labels (the future is the label), and learning a control
+   policy needs only an objective. What is scarce is *interventional* data —
+   what happens when you actually change something — and that is exactly what
+   the simulator supplies. The simulator is the physics engine the model sits on,
+   as originally intended, not the predictor.
+3. **The "ripple" is a computable quantity.** For each lever, it is the change in
+   network cost and its spatial–temporal footprint, measured twice: with routes
+   held fixed and after drivers re-route. When those two disagree in sign or
+   location, the system has found a counter-intuitive effect.
+4. **Generality is measured, not declared:** train and tune on some networks,
+   test on unseen ones, and publish the benchmark.
+5. **Generative AI is a tool at the edges** (reading incident notices,
+   explaining decisions, answering what-if questions), not the engine.
+
+---
+
+## 1. Back to the initiative: the problem, stated precisely
+
+### 1.1 The control problem
+
+A road network is a graph of links and junctions. On it:
+
+- **Demand** — trips between origins and destinations, varying by time of day
+  and day of week, not fully observed.
+- **Behaviour** — drivers choose routes (and sometimes departure times and
+  modes) in response to conditions and to information, including navigation
+  apps. Behaviour reacts to control.
+- **Levers** — what a traffic authority can set:
+  - signal timing (splits, cycle, offsets, phase order);
+  - speed limits, including variable speed limits;
+  - lane allocation (lane closures, reversible lanes, hard-shoulder running,
+    bus lanes);
+  - access control (ramp metering, gating at area boundaries, turn bans,
+    closures and one-way designations);
+  - information (variable message signs, targeted advice, routing shares
+    issued through fleets or apps);
+  - optionally, pricing.
+- **Objective** — what "efficient" means: total person-delay (buses count by
+  occupancy), travel-time reliability, throughput, and guardrails for safety,
+  emergency access, protected streets, emissions and fairness (no group bears
+  disproportionate delay).
+
+Ripple's task is to choose lever settings over time that improve the objective
+while respecting constraints, in two regimes:
+
+- **Recurrent:** "ABC area, Sunday afternoon" — a known demand pattern; find
+  good settings and keep adjusting them in real time.
+- **Non-recurrent:** an incident, roadworks or event — respond quickly to limit
+  the impact, and recover cleanly.
+
+### 1.2 The ripple question
+
+The Veritasium-inspired question generalises to:
+
+> For every lever *i* the authority controls, right now, what is the effect on
+> network cost *J* of changing it — and where and when does that effect land?
+
+Formally this is the sensitivity of *J* to lever *u<sub>i</sub>*, evaluated
+*after* behaviour responds. Braess's paradox is the case where closing a link
+(reducing its capacity) lowers *J*. A cascade is the case where a local
+improvement raises delay on distant links. Making this sensitivity visible and
+trustworthy is Ripple's distinctive contribution; optimising over it is the
+second.
+
+### 1.3 What "efficiency" means here
+
+"Maximise efficiency" covers three problems with different mechanisms and
+levers:
+
+| | Problem | Mechanism | Main levers |
+|---|---|---|---|
+| **A. Don't break the road** | A road at its limit suddenly carries fewer vehicles | Past a critical density flow collapses (capacity drop) and queues block upstream junctions | Ramp metering, gating, variable speed limits, lane control |
+| **B. Spread the load** | Drivers each take their own fastest route and the total is worse | User equilibrium differs from the system optimum | Signals, closures, turn bans, route advice |
+| **C. Absorb shocks** | An incident's impact lasts long after it clears | Slow response, spreading queues, slow recovery | All of the above, applied quickly |
+
+What the three share is that the network reacts to every change. Ripple's
+target is therefore the network's **response function**, and its mission:
+
+> **Know what any change does to the whole network after people react, and
+> use that to keep the whole network moving.**
+
+The score is measurable: total person-hours lost to congestion in a defined
+area and time window (recurrent case), or the extra person-hours caused by an
+incident plus time to recovery (incident case), with no group of travellers
+made much worse off and protected streets and emergency routes kept clear.
+
+**First focus: A and C.** They have well-documented headroom (metering and
+speed control can prevent breakdown; faster response shrinks incident impact).
+B, where Braess effects live, follows once route-choice response is validated.
+
+### 1.4 Scope of the next phase
+
+| In scope | Later | Not in scope |
+|---|---|---|
+| Open-source engine, benchmark and reference controllers | Live operational deployment with a partner | Direct actuation of real infrastructure by Ripple |
+| Multi-lever control with route-choice response | Departure-time and mode-choice response | A consumer navigation app |
+| Ripple map (sensitivity and cascade analysis) | Pricing as a lever | City-scale real-time control before validation |
+| Incident response and recurrent optimisation in simulation | Crowd and pedestrian adapter (section 8) | Claims of real-road savings without field evidence |
+| Hong Kong real-data track (validation of predictions) | Other cities' data tracks | LLM-generated traffic numbers |
+
+**The full-observability, full-control assumption** is kept, deliberately, for
+the research core. It is turned into a dial rather than a hidden premise: every
+benchmark scenario runs in an *oracle* setting (full state, all levers) and a
+*realistic* setting (detector-only observations, the levers an authority
+actually has). The gap between them is the *value of information and
+control*, which is itself a useful finding for cities deciding what to install.
+
+---
+
+## 2. Why it looked impossible, and what is actually hard
+
+### 2.1 What is *not* the obstacle
+
+Traffic has well-established physical structure:
+
+- **Conservation:** vehicles are not created or destroyed between junctions.
+- **Fundamental diagram:** flow, density and speed on a link are related, with a
+  capacity and a congested branch. The kinematic-wave model (Lighthill–Whitham–
+  Richards) and its discrete form, the **cell transmission model**
+  (Daganzo, 1994), reproduce queue formation, spillback and discharge.
+- **Network-level regularity:** the **macroscopic fundamental diagram**
+  (Geroliminis & Daganzo, 2008) shows that a well-chosen urban region has a
+  low-scatter relationship between how many vehicles it holds and how many trips
+  it completes. That relationship is what perimeter (gating) control exploits.
+- **Controllers with guarantees:** **max-pressure** signal control (Varaiya,
+  2013) maximises network throughput using only local queue measurements and no
+  demand knowledge. **ALINEA** ramp metering (Papageorgiou et al., 1991) is a
+  simple feedback law with decades of field use.
+
+So the system is not lawless. Individual vehicles and stop-and-go waves are
+highly sensitive to small disturbances, and congestion has
+**metastable** behaviour near capacity (flow breaks down and does not recover at
+the same point — the capacity drop). Fine-grained, long-horizon prediction is
+therefore unreliable. Aggregates, short horizons and feedback are not.
+
+### 2.2 What *is* hard
+
+1. **Partial observability.** Demand (who wants to go where) is mostly unseen;
+   detectors cover major roads only (see the audit, §3.3).
+2. **Endogenous behaviour.** The controller changes the system it observes.
+   Closing a road changes routes; navigation apps amplify this within minutes.
+   This is where adverse effects come from.
+3. **Instability near capacity.** The settings that matter most are exactly where
+   prediction error grows fastest.
+4. **A large, mixed control space across time scales** — seconds (signal
+   phases), minutes (metering, speed limits, advice), hours (closures, lane
+   designations).
+5. **No interventional data in reality.** Historical sensor data records what
+   happened under the controls that were in place. It rarely shows what would
+   have happened under different controls. A model trained only on passive data
+   can forecast well and still be wrong about the effect of an intervention.
+
+### 2.3 Consequences for method
+
+- Prefer **closed-loop control with short-horizon prediction** over open-loop
+  long forecasts. Re-plan often; let feedback absorb error.
+- Represent uncertainty with **ensembles** (demand, incident duration, driver
+  compliance, re-routing rate), and choose actions that are good across them.
+- Get interventional data from **simulation** (unlimited, approximate) and from
+  **natural experiments** in reality — incidents, roadworks and closures already
+  in the Hong Kong archive are unplanned interventions with observed outcomes.
+- Model **route choice explicitly**; without it, no system can detect a Braess
+  effect.
+
+---
+
+## 3. Revisiting the original learning idea
+
+The original plan was to train an unsupervised model across many networks so it
+could learn relationships that are too convoluted to write down, because no one
+could define the labels. Splitting "learning" into its three parts shows which
+labels are actually missing:
+
+| Learning problem | What supervises it | Are labels missing? |
+|---|---|---|
+| **Dynamics** — predict the next network state from the current state and controls | The future state itself (self-supervised) | No |
+| **Control** — choose levers that improve the objective | The objective (reward), via optimisation or reinforcement learning | No |
+| **Real causal effect** of an intervention | Observed outcomes after real interventions | **Yes — this is the scarce part** |
+
+So the instinct was sound: neither dynamics nor control needs hand labels. The
+practical version is a **world model** (self-supervised dynamics model) plus
+**model-based control**, trained on large volumes of simulated, randomised
+interventions across many networks — the simulator acting as the physics engine
+the model sits on, which was the original intent for the simulation twin.
+Real-world data then calibrates and tests it; it cannot train the intervention
+effects alone.
+
+Two design rules follow:
+
+- **Physics in the architecture, not only in the data.** The learned model
+  should predict flows between cells and update counts by conservation, so it
+  cannot invent or lose vehicles, and its errors stay physically interpretable.
+  Learning concentrates on the parts physics leaves open: capacities under
+  different conditions, turning and route-choice behaviour, discharge after an
+  incident.
+- **Learn across many networks.** A graph neural network operating on the road
+  graph is size- and shape-agnostic. Training on hundreds of real and synthetic
+  networks, and testing on unseen ones, is how "general" becomes a measured
+  property.
+
+**Where generative AI fits.** The 2026 brief required GenAI, and the alpha used
+it as the plan generator. That made the plan space small (three hand-shaped
+plans) and the planning step hard to validate. In the next phase:
+
+- **Keep:** reading bilingual incident notices into structured events (with
+  abstention when unclear), explaining recommendations in operator language,
+  translating natural-language what-if questions into scenario edits.
+- **Replace:** plan generation by optimisation over levers.
+- **Keep the rule:** the language model never produces a number the engine can
+  compute.
+
+---
+
+## 4. Methodology: the Ripple stack
+
+```mermaid
+flowchart TB
+    subgraph Inputs
+        O["Observations<br/>(oracle or realistic)"]
+        E["Events<br/>(incidents, works, closures)"]
+    end
+    subgraph Core
+        S["L1 State estimation<br/>queues, demand, confidence"]
+        W["L2 World model<br/>physics engine + learned surrogate"]
+        R["L3 Ripple map<br/>lever sensitivity and cascade footprint"]
+        C["L4 Network supervisor<br/>minutes: MPC / learned policy"]
+        L["L0 Local loops<br/>seconds: max-pressure, ALINEA, VSL"]
+        V["L5 Verify and decide<br/>high-fidelity check, robust choice, HOLD"]
+    end
+    H["L6 Operator interface<br/>LLM reads events and explains"]
+
+    O --> S
+    E --> H --> S
+    S --> W --> R --> C
+    W --> C
+    C --> V --> H
+    V -->|approved targets| L
+    L -->|measured outcome| O
+```
+
+### L0 — Physics substrate and local loops
+
+**Multi-fidelity engines** behind one scenario interface:
+
+| Fidelity | Example | Speed | Use |
+|---|---|---|---|
+| Macroscopic | Cell/link transmission model, written for vectorised (GPU) and differentiable execution | Many thousands of rollouts per minute | Search, sensitivity, training data |
+| Mesoscopic | UXsim (open-source Python) or equivalent | Seconds per run | Cross-checks, route-choice dynamics |
+| Microscopic | SUMO | Minutes per run | Final verification, lane-level effects, comparison with the alpha |
+
+Every scenario runs on more than one engine during development; disagreement
+between engines is a measured quantity, not a surprise.
+
+**Local loops** run at signal-phase time scale and are the safe default:
+max-pressure (or actuated control) at junctions, ALINEA-style ramp metering,
+feedback variable speed limits. They work without a network model and keep the
+system stable if the supervisor fails.
+
+### L1 — State estimation
+
+In the oracle setting the state is given. In the realistic setting, estimate
+queues and demand from detectors and events with data assimilation (ensemble
+Kalman or particle filters on the macroscopic model are established methods),
+and carry a confidence for each estimate. Keep the audit's **flow ledger**:
+every vehicle is measured, inferred or assumed, and labelled as such.
+
+### L2 — World model
+
+A conservation-structured graph neural network trained to predict link states
+and costs over a short horizon (15–60 minutes) given the current state, demand
+estimate and lever settings. Training data: randomised rollouts from the
+macroscopic and mesoscopic engines over many networks, demand patterns,
+incidents and lever settings. Outputs include uncertainty (ensemble or
+distributional heads). Its job is speed: evaluate thousands of candidate
+settings per decision and provide gradients for the ripple map.
+
+### L3 — Ripple map
+
+For each lever *i*, perturb it and measure:
+
+- **ΔJ** — the change in network cost;
+- **footprint** — the links and times where delay rises or falls beyond a
+  threshold, with reach (distance) and lag (time to arrive);
+- computed in **two modes**: *instant* (routes held fixed) and *adapted*
+  (routes re-equilibrate, with a configurable share of drivers re-routing).
+
+Flag a lever as **counter-intuitive** when the instant and adapted effects
+differ in sign, or when most of the adapted effect lands outside the area the
+lever was meant to help. This is the general form of "will closing this road
+cause a jam?".
+
+Computation: screen all levers with gradients or cheap perturbations on the
+fast engines, then confirm the top candidates with ensembles on the
+higher-fidelity engine. The ripple map is itself evaluated: sign accuracy and
+rank correlation against brute-force high-fidelity perturbation.
+
+Prior work supports the premise: Youn, Gastner and Jeong (2008) estimated the
+price of anarchy in Boston, London and New York road networks and identified
+specific streets whose closure would reduce travel time under equilibrium.
+
+### L4 — Network supervisor
+
+Every few minutes, choose targets and parameters for the local loops and the
+slower levers: junction weights or split bounds, perimeter inflow targets,
+speed-limit ranges, metering rates, lane designations, closures, advice shares.
+
+- **Baseline method:** model predictive control over the world model, with
+  explicit constraints (protected streets, emergency routes, maximum change per
+  step).
+- **Contender:** reinforcement-learning policies trained in simulation, and
+  policies distilled from MPC for speed. They compete on the benchmark; neither
+  is assumed to win.
+
+### L5 — Verify and decide
+
+Before anything is recommended:
+
+- run the top candidates and a do-nothing baseline on the high-fidelity engine
+  across an uncertainty ensemble;
+- choose by a risk-aware rule (expected benefit plus a penalty on the bad tail,
+  e.g. CVaR), and enforce guardrails;
+- **HOLD** when candidates do not separate beyond the error bound or when the
+  baseline replay fails physical validity checks — generalising the alpha's
+  most valuable behaviour.
+
+### L6 — Operator interface
+
+Incident reader (from the alpha), ripple-map visualisation, recommendation with
+its evidence, natural-language what-if, approval and audit log. Ripple
+recommends; people approve.
+
+### Evaluation metrics
+
+| Family | Metrics |
+|---|---|
+| Efficiency | total person-delay, throughput, vehicle-hours travelled |
+| Reliability | 95th-percentile travel time, recovery time after an incident |
+| Network health | spillback events, gridlock, queue length, time at capacity-drop |
+| Fairness and safety | worst-affected origin–destination delay, load on protected streets, emergency access time |
+| Robustness | performance across seeds, demand, compliance and re-routing rate; tail (CVaR) |
+| Ripple map quality | sign accuracy, rank correlation, footprint overlap vs high-fidelity truth |
+| Practicality | decision latency, compute cost, observability needed |
+| Honesty | unfinished trips, entry waiting and terminal queue reported separately (audit §3.5) |
+
+---
+
+## 5. Experiments that decide the direction
+
+Each experiment has a result that would change the plan.
+
+| # | Question | Method | If the answer is no |
+|---|---|---|---|
+| **E0** | Can the ripple map find Braess's paradox where we know it exists? | Canonical Braess network and the classic textbook variants; detect the harmful link automatically | Fix the method before anything else |
+| **E1** | Is there meaningful headroom for A and C? | On a motorway section with ramps, compare feedback metering and speed control against no control, with and without an incident, in a dynamic model with capacity drop; later, user-equilibrium vs system-optimal cost on test networks for B | Narrow to the levers and regimes with demonstrated headroom |
+| **E2** | Do the fast engines agree with SUMO enough to search with? | Cross-engine comparison with tolerances declared in advance | Use the fast engines only for screening and keep SUMO in the loop |
+| **E3** | Does a world model trained on many networks predict unseen ones? | Hold out whole cities, not just seeds | Fall back to per-network calibration; generality becomes a calibration pipeline rather than a single model |
+| **E4** | Does the network supervisor beat the best single-lever controller? | Benchmark, held-out networks, oracle and realistic observability | Ship the ripple map and local controllers; drop network-level claims until fixed |
+| **E5** | Do ripple predictions match reality? | Natural experiments: Hong Kong roadworks, closures and incidents with detector data before and after | Calibrate behaviour models; report the gap honestly |
+| **E6** | What is the value of information? | Same controllers, oracle vs realistic observations, with sensor sets added one at a time | Reveals what data a city must collect for Ripple to help |
+
+E0 and E1 are cheap and should come first. If E1 shows little headroom, the
+project learns that early and focuses accordingly.
+
+---
+
+## 6. Existing solutions and their gaps
+
+| Category | Examples | Strength | Gap relevant to Ripple |
+|---|---|---|---|
+| Adaptive signal control | SCOOT, SCATS, ACS Lite, InSync, Surtrac | Decades of field deployment; real-time local optimisation | Mostly junction- or arterial-scale and signals-only; little reasoning about network-wide route response; proprietary |
+| Data-driven signal retiming | Google Project Green Light | Large scale without new hardware | Offline suggestions to engineers; signals only; closed |
+| Freeway management | ALINEA/HERO ramp metering, variable speed limits, lane control | Strong theory and proven gains | Usually one lever on one corridor; weak coordination with surface streets |
+| Integrated corridor management decision support | Dallas US-75, San Diego I-15; commercial online simulation (e.g. Aimsun Live) | Closest to Ripple: evaluates response plans with a live model | Expensive, bespoke calibration, pre-defined plan libraries, multi-year deployment (the 2026 brief cites USD 4–75M over ten years) |
+| Real-time dynamic traffic assignment research | DynaMIT, DYNASMART | Estimation and prediction with route-choice behaviour | Heavy, ageing, not open or easy to extend |
+| Navigation apps | Google Maps, Waze, Apple Maps | Ubiquitous data and delivery | Optimise each driver separately; can cause the spillover Ripple aims to prevent; not accountable for the network |
+| Learned traffic forecasting | DCRNN, Graph WaveNet, recent traffic "foundation models" | Strong short-term prediction | Trained on passive data; cannot answer intervention what-ifs; no control |
+| RL signal control research and benchmarks | CoLight, PressLight, MPLight; CityFlow, LibSignal, RESCO, sumo-rl | Open and fast to iterate | Signals only; mostly synthetic demand; few incidents; route choice rarely responds; little evidence of transfer to unseen networks or reality |
+| Network control theory | Max-pressure, MFD perimeter control | Guarantees and network-level view | Few deployments; not packaged as usable software |
+| Open simulators | SUMO, MATSim, UXsim, CityFlow; JuPedSim and Vadere for pedestrians | Free, physically grounded | Engines, not decision systems |
+
+The tools in each row are listed as examples to verify and expand in the Phase 0
+literature survey; performance figures that vendors and papers report are not
+reproduced here.
+
+**Gaps Ripple targets:**
+
+1. **No open system co-optimises several levers network-wide while modelling
+   route response.** Commercial systems are mostly single-lever; research
+   benchmarks mostly signals with fixed routes.
+2. **No routine view of ripples.** Operators are not shown where a change will
+   spread or whether it is counter-intuitive.
+3. **No open benchmark for incident response and multi-lever control** with
+   physical validity checks, behaviour response and held-out-network
+   generalisation.
+4. **Uncertainty is rarely explicit**, and few systems decline to recommend.
+5. **Every deployment starts from scratch.** Bespoke calibration keeps
+   integrated control out of reach for most cities and corridors.
+
+**Position.** Ripple should not compete with adaptive signal controllers at the
+junction. It sits above them as a network supervisor and analysis layer, and
+its first public product is an open laboratory: engine, benchmark, reference
+controllers and ripple map that researchers and agencies can use and test.
+
+---
+
+## 7. What the 2026 alpha gives the new start
+
+### Keep
+
+| Asset | Value for the next phase |
+|---|---|
+| Principles (LLM never produces numbers; never invent data; seeded, logged, reproducible runs) | Become the project's charter unchanged |
+| Hong Kong data loaders and [`docs/02-data.md`](02-data.md) feed quirks | Foundation of the real-data track |
+| Incident Reader, schema and 100 hand-labelled STN messages | Event ingestion; the start of a natural-experiment catalogue (E5) |
+| Aberdeen and Tuen Mun SUMO networks, observations and demand files | Real-data regression cases for the engines, clearly labelled as development cases |
+| Evaluator design: paired comparisons, provenance, HOLD rule | Template for L5 |
+| Calibration lessons and the audit's validity gates | Acceptance criteria for any real-data claim |
+| Operator interview and console patterns | Input for L6, later |
+
+### Adapt
+
+- **Reader** → general event parser with explicit abstention and fresh held-out
+  testing.
+- **Ranking rule** → risk-aware decision layer with predeclared margins.
+- **Console** → ripple-map and recommendation viewer once there is something
+  validated to show.
+
+### Retire as the core
+
+- **LLM plan generation** — replaced by optimisation.
+- **The P0/P1/P2 framing** — three plans is a comparison, not a search.
+- **Corridor-only SUMO as the main engine** — 10–17 minutes per three-plan
+  comparison in the saved runs (audit §3.4) rules out search; SUMO moves to
+  verification.
+
+### Lessons carried forward
+
+1. Matching aggregate detector counts did not mean the queue physics was right;
+   validation must check queue onset, speed, extent, recovery and discharge.
+2. Simulation intervals across seeds of one incident are not evidence about
+   reality.
+3. A demand residual is an assumption, not a measurement.
+4. The design was shaped by a requirement to use GenAI; this phase chooses
+   methods by what the problem needs.
+
+---
+
+## 8. The crowd-control extension
+
+The intuition holds at the level of mathematics: a building, station or venue is
+a network of spaces with capacities (corridors, doors, stairs, gates), crowds
+obey a pedestrian fundamental diagram, and the levers are similar in kind —
+opening and closing gates, barriers and one-way flows, metering entry, staff
+direction and signage. Queueing networks are the shared root, and "closing a
+door to reduce total evacuation time" is a pedestrian Braess effect that has
+been reported in simulation studies.
+
+The differences are important:
+
+- movement is two-dimensional, without lanes, with counter-flow and crossing
+  streams;
+- at high density, crowds develop pressure waves and turbulence with no road
+  analogue;
+- the main objective is **life safety** (density and pressure limits), with
+  delay second;
+- levers act on people, who respond to instructions differently from vehicles.
+
+**Recommendation:** design Ripple's core abstractions (capacitated network,
+levers, behaviour response, objective with hard safety constraints) so they are
+not road-specific, but do not build the crowd adapter until the traffic core
+passes E0–E4. Then demonstrate generality with one scenario — for example,
+station or stadium egress in JuPedSim or Vadere — and treat any crowd-safety
+recommendation as requiring a stricter human-in-the-loop standard than traffic.
+
+---
+
+## 9. Roadmap
+
+Durations are indicative for one main developer working part-time, with
+occasional help, and should be revised as Phase 0 reports.
+
+### Tooling
+
+Own the core; borrow the periphery. Deployment is out of scope, so tools are
+chosen for readability and freedom to modify:
+
+| Role | Choice |
+|---|---|
+| Static assignment and ripple scan (Phase 0) | Our own NumPy code in [`lab/`](../lab/README.md) |
+| Fast dynamic engine (core) | Our own cell-transmission model in PyTorch, with capacity drop (needed for problem A: without it, metering shows little benefit) |
+| Mesoscopic cross-check | UXsim |
+| Microscopic verification | SUMO |
+| Classic equilibrium checks | AequilibraE and the public TransportationNetworks test networks |
+| Real networks | OSMnx |
+| Learning | PyTorch Geometric; Gymnasium/PettingZoo interface; CleanRL |
+| Workflow | pytest, Jupyter, YAML scenario files; MLflow and JuPedSim later |
+
+Licences of each borrowed tool are to be checked before it becomes a
+dependency.
+
+### Repository
+
+New work lives in [`lab/`](../lab/README.md) with its own `pyproject.toml` and
+environment, developed on short branches merged into `main` by pull request.
+The alpha stays in `src/` and under its tag. Whether `lab/` moves to its own
+repository is decided at the Phase 1 exit.
+
+### Phase 0 — Charter and headroom (about 4–6 weeks)
+
+- ~~Agree this scope~~ — done, section 10.
+- ~~**E0** (Braess detection)~~ — passed 28 Nov 2026; see
+  [`lab/README.md`](../lab/README.md#e0-braess-detection).
+- Data anchor survey — first pass in
+  [`lab/docs/data-sources.md`](../lab/docs/data-sources.md); recommends the
+  Netherlands (NDW), which publishes matrix-sign (speed limit and lane) states.
+- Literature and tool survey to verify section 6 and look for prior open
+  multi-lever work.
+- Define the **scenario specification** (network, demand, behaviour model,
+  levers, objective, observation model, events).
+- Minimal dynamic engine (cell transmission with capacity drop) and **E1** for
+  problems A and C: on a motorway section with ramps, how much does feedback
+  metering and speed control reduce delay, with and without an incident,
+  compared with no control?
+- Confirm the history available from the chosen anchor; if it is short, start
+  a small archiver early so data accumulates.
+
+**Exit:** E0 passes (done); E1 shows headroom for A and C large enough to
+pursue.
+
+### Phase 1 — Ripple Lab v0.1: engine and benchmark (about 2–4 months)
+
+- Vectorised, differentiable macroscopic engine with signals, metering, speed
+  limits, lane capacity, closures and dynamic route choice.
+- Adapters for the mesoscopic engine and SUMO under the same scenario spec.
+- Scenario library: textbook networks, synthetic grids, OSM-built real
+  districts, incident and event sets; Aberdeen and Tuen Mun as real-data cases.
+- Reference controllers: fixed-time, actuated, max-pressure, ALINEA, feedback
+  speed limits, perimeter control, static closure search.
+- Ripple map v1 by perturbation (instant vs adapted).
+- Gymnasium/PettingZoo-compatible environment API; published metrics and a
+  leaderboard format.
+
+**Exit:** E2 tolerances met; literature baselines reproduced in direction (e.g.
+max-pressure ahead of fixed-time under congestion); ripple map matches SUMO
+perturbation on the test set. Release publicly.
+
+### Phase 2 — World model (about 3–6 months)
+
+- Generate the rollout dataset across networks and randomised interventions.
+- Train the conservation-structured graph model with uncertainty.
+- Run **E3** on held-out cities; gradient-based ripple maps compared with
+  perturbation.
+
+**Exit:** surrogate error within declared tolerance on unseen networks and at
+least two orders of magnitude faster than the mesoscopic engine.
+
+### Phase 3 — Network supervisor and incident response (about 3–6 months)
+
+- MPC supervisor over the world model, hierarchical with local loops; RL and
+  distilled policies as contenders.
+- Robust decision layer with HOLD; incident ingestion and explanation reused
+  from the alpha.
+- Run **E4** under oracle and realistic observability; run **E6**.
+
+**Exit:** beats the best single-lever baseline on held-out networks without
+guardrail violations, within a stated latency budget.
+
+### Phase 4 — Reality bridge (starts in Phase 1, runs in parallel)
+
+- Build the Hong Kong natural-experiment catalogue: incidents, roadworks and
+  closures with detector data before, during and after.
+- Run **E5**: do ripple predictions match observed spillover in sign and
+  location?
+- State estimation from real feeds; the audit's Gates 1–2 (truthful historical
+  replay, live shadow mode).
+- Approach potential partners (Transport Department, universities, fleet
+  operators) only with E5 evidence in hand.
+
+**Exit:** a published, reproducible comparison of predicted and observed
+ripples on held-out real events.
+
+### Phase 5 — Extensions and pilot
+
+- Crowd adapter demonstration (section 8).
+- Shadow-mode pilot with a partner under the audit's Gates 2–3.
+- Additional cities' data tracks contributed by the community.
+
+### Publication and community
+
+Release the benchmark and engine under the existing MIT licence (third-party
+data keeps its own terms). Natural venues include datasets-and-benchmarks
+tracks, IEEE ITSC, TRB and *Transportation Research Part C*. A public write-up
+of E0/E1 early would be a useful first signal to collaborators.
+
+---
+
+## 10. Risks and open decisions
+
+### Risks
+
+| Risk | Mitigation |
+|---|---|
+| Simulation results do not transfer to reality | Real-data track from Phase 1; E5 before any real-world claim |
+| Headroom is small in realistic networks | E1 first; focus on regimes where it exists |
+| Scope creep (crowds, pricing, city scale) | Phase exits; extensions only after E0–E4 |
+| Compute cost of training and ensembles | Vectorised macroscopic engine; screen-then-verify |
+| Data access and licensing | Record rights per source; never substitute invented data |
+| Volunteer bandwidth | Small phases with publishable outputs at each exit |
+
+### Decisions (28 Nov 2026)
+
+1. **Lab first.** Build the open engine, benchmark and ripple map; the
+   operator co-pilot is a later application. Phase 0 secures the ground before
+   specific tasks are committed.
+2. **Repository:** `lab/` in this repository, short branches into `main`;
+   revisit a separate repository at the Phase 1 exit.
+3. **People:** one main developer; the 2026 Data member may help occasionally,
+   in a different capacity from the competition.
+4. **Real-data anchor:** the place with the best open infrastructure data, not
+   the hardest terrain. First survey recommends the Netherlands (NDW), with
+   California PeMS second; Hong Kong stays as a continuity case.
+5. **First problems:** A and C — metering, speed limits, lane control and
+   incident response. B (route spreading, Braess) follows once route choice is
+   validated; E0 already exercises the ripple scan on it.
+
+---
+
+## 11. Key references
+
+- Braess, D. (1968). *Über ein Paradoxon aus der Verkehrsplanung.*
+- Wardrop, J. G. (1952). Some theoretical aspects of road traffic research.
+- Lighthill, M. J. & Whitham, G. B. (1955); Richards, P. I. (1956). Kinematic
+  wave theory of traffic flow.
+- Daganzo, C. F. (1994). The cell transmission model.
+- Papageorgiou, M., Hadj-Salem, H. & Blosseville, J.-M. (1991). ALINEA: a local
+  feedback control law for on-ramp metering.
+- Geroliminis, N. & Daganzo, C. F. (2008). Existence of urban-scale macroscopic
+  fundamental diagrams.
+- Youn, H., Gastner, M. T. & Jeong, H. (2008). Price of anarchy in
+  transportation networks: efficiency and optimality control. *Physical Review
+  Letters.*
+- Varaiya, P. (2013). Max pressure control of a network of signalized
+  intersections.
+- FHWA (2013). Dynamic traffic assignment guidance — data requirements and
+  calibration (linked in the audit).
+- Open tools: Eclipse SUMO, UXsim, MATSim, CityFlow, LibSignal, RESCO,
+  JuPedSim, Vadere.
