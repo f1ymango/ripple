@@ -530,12 +530,12 @@ chosen for readability and freedom to modify:
 | Role | Choice |
 |---|---|
 | Static assignment and ripple scan (Phase 0) | Our own NumPy code in [`lab/`](../lab/README.md) |
-| Fast dynamic engine (core) | Phase 0: our own NumPy cell transmission corridor with capacity drop. Phase 1: **decide after a spike** between UNsim (open, differentiable, JAX, route choice; found in the [tool survey](../lab/docs/tool-survey.md)) extended with capacity drop and levers, and our own engine in PyTorch |
+| Fast dynamic engine (core) | Phase 0: our own NumPy cell transmission corridor with capacity drop. Phase 1: **UNsim** (open, differentiable, JAX, route choice; found in the [tool survey](../lab/docs/tool-survey.md), chosen after the [S1 spike](../lab/docs/engine-spike-s1.md)), extended with capacity drop and levers; our NumPy corridor stays as the reference engine |
 | Mesoscopic cross-check | UXsim |
 | Microscopic verification | SUMO |
 | Classic equilibrium checks | AequilibraE and the public TransportationNetworks test networks |
 | Real networks | OSMnx |
-| Learning | PyTorch Geometric; Gymnasium/PettingZoo interface; CleanRL |
+| Learning | JAX, to match the engine so gradients flow through it (Flax and Optax; a JAX graph-network library to choose in Phase 2); Gymnasium/PettingZoo interface; CleanRL (has JAX variants) |
 | Scenarios | JSON files following the [Ripple scenario specification](../lab/docs/scenario-spec.md), built on GMNS |
 | Classical controllers on SUMO | sumoITScontrol (ALINEA, HERO, METALINE, speed limits) |
 | Workflow | pytest, Jupyter; MLflow and JuPedSim later |
@@ -586,7 +586,10 @@ delay avoidable in principle on the test corridor).
 - **First step: engine spike.** Load the E1 scenario into UNsim, compare with
   our corridor engine, and check what it lacks (capacity drop, signals,
   metering, speed limits). Then decide: build on UNsim (JAX) or write our own
-  engine (PyTorch).
+  engine (PyTorch). *Done 29 Nov 2026 (S1): UNsim matches our engine without
+  capacity drop and its gradients reach the optimal-control bound; capacity
+  drop and per-step levers are missing. Recommendation: build on UNsim;
+  decided 29 Nov 2026: build on UNsim (decision 6). See [`lab/docs/engine-spike-s1.md`](../lab/docs/engine-spike-s1.md).*
 - Vectorised, differentiable macroscopic engine with signals, metering, speed
   limits, lane capacity, closures and dynamic route choice.
 - Adapters for the mesoscopic engine and SUMO under the same scenario spec.
@@ -680,6 +683,10 @@ of E0/E1 early would be a useful first signal to collaborators.
 5. **First problems:** A and C — metering, speed limits, lane control and
    incident response. B (route spreading, Braess) follows once route choice is
    validated; E0 already exercises the ripple scan on it.
+6. **Engine (29 Nov 2026):** build Phase 1 on UNsim (JAX), behind one
+   adapter module, with our NumPy cell transmission model kept as the
+   reference engine for tests. Ripple Lab moves from PyTorch to JAX. Evidence:
+   the S1 spike ([`lab/docs/engine-spike-s1.md`](../lab/docs/engine-spike-s1.md)).
 
 ---
 
