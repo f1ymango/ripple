@@ -560,10 +560,13 @@ repository is decided at the Phase 1 exit.
   multi-lever work.
 - Define the **scenario specification** (network, demand, behaviour model,
   levers, objective, observation model, events).
-- Minimal dynamic engine (cell transmission with capacity drop) and **E1** for
-  problems A and C: on a motorway section with ramps, how much does feedback
-  metering and speed control reduce delay, with and without an incident,
-  compared with no control?
+- ~~Minimal dynamic engine and **E1**~~ — done 28 Nov 2026; see
+  [`lab/README.md`](../lab/README.md#e1-ramp-metering-headroom-problems-a-and-c).
+  Local ALINEA metering saves about 4% of delay; the same peak without a
+  capacity drop costs 2.6× less, so breakdown prevention is where the headroom
+  is. Next: **E1b**, variable speed limits as mainstream metering and
+  coordinated metering against an optimisation-based upper bound, and a
+  capacity-drop estimate from real data.
 - Confirm the history available from the chosen anchor; if it is short, start
   a small archiver early so data accumulates.
 
