@@ -564,9 +564,12 @@ repository is decided at the Phase 1 exit.
   [`lab/README.md`](../lab/README.md#e1-ramp-metering-headroom-problems-a-and-c).
   Local ALINEA metering saves about 4% of delay; the same peak without a
   capacity drop costs 2.6× less, so breakdown prevention is where the headroom
-  is. Next: **E1b**, variable speed limits as mainstream metering and
-  coordinated metering against an optimisation-based upper bound, and a
-  capacity-drop estimate from real data.
+  is. **E1b** (done): an optimal-control lower bound confirms about 63% of
+  delay is avoidable in principle; simple speed-limit feedback captures
+  19–30%. Next, **E1c**: a tighter bound with capacity drop, predictive
+  control and coordinated metering, plus a capacity-drop estimate from real
+  data. From E1b on, each experiment starts from a literature note in
+  `lab/docs/`.
 - Confirm the history available from the chosen anchor; if it is short, start
   a small archiver early so data accumulates.
 
