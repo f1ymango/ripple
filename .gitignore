@@ -72,3 +72,6 @@ sim/scenarios/detectors.json
 # local copies there do not show up as new files.
 simulation_validation/
 /work/
+
+# personal Claude Code settings
+.claude/settings.local.json

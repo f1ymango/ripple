@@ -416,8 +416,11 @@ project learns that early and focuses accordingly.
 | Integrated corridor management decision support | Dallas US-75, San Diego I-15; commercial online simulation (e.g. Aimsun Live) | Closest to Ripple: evaluates response plans with a live model | Expensive, bespoke calibration, pre-defined plan libraries, multi-year deployment (the 2026 brief cites USD 4–75M over ten years) |
 | Real-time dynamic traffic assignment research | DynaMIT, DYNASMART | Estimation and prediction with route-choice behaviour | Heavy, ageing, not open or easy to extend |
 | Navigation apps | Google Maps, Waze, Apple Maps | Ubiquitous data and delivery | Optimise each driver separately; can cause the spillover Ripple aims to prevent; not accountable for the network |
-| Learned traffic forecasting | DCRNN, Graph WaveNet, recent traffic "foundation models" | Strong short-term prediction | Trained on passive data; cannot answer intervention what-ifs; no control |
-| RL signal control research and benchmarks | CoLight, PressLight, MPLight; CityFlow, LibSignal, RESCO, sumo-rl | Open and fast to iterate | Signals only; mostly synthetic demand; few incidents; route choice rarely responds; little evidence of transfer to unseen networks or reality |
+| City-scale data platforms | Alibaba City Brain (Hangzhou and other cities) | Citywide data fusion; real-time signal adjustment at scale | Built per city; signal-focused; reported gains (e.g. +15% speed in Xiaoshan) come from the vendor and press, not independent evaluation; closed |
+| Learned traffic forecasting | DCRNN, Graph WaveNet; foundation models OpenCity (2024) and UrbanFM (2026, 100+ cities, zero-shot to unseen cities) | Strong short-term prediction; cross-city generality now shown for forecasting | Trained on passive data; cannot answer intervention what-ifs; no control |
+| Transportation world model (concept) | Yu, Jiang, Qu and Li (2026), perspective paper | Closest conceptual neighbour to L2: state plus control actions (signals, route guidance, lane closures) to future states, for what-if analysis and control | Nothing built or tested. Learns end to end from historical data and explicitly abandons simulation, so it does not address how a model learns the effect of interventions that history rarely contains. No physics constraints, no explicit driver re-routing, no cross-network test, no benchmark, no uncertainty |
+| RL signal control research and benchmarks | CoLight, PressLight, MPLight; CityFlow, LibSignal, RESCO, sumo-rl | Open and fast to iterate | Signals only; mostly synthetic demand; few incidents; route choice rarely responds |
+| Universal (transferable) signal policies | TransferLight (2024), Unicorn (2025), CROSS (2026), composite max-pressure RL (2026: +2.4% delay zero-shot on an unseen city) | One policy for many networks; zero-shot transfer to unseen networks now demonstrated | Signals only; routes mostly fixed; no other levers; no ripple view |
 | Network control theory | Max-pressure, MFD perimeter control | Guarantees and network-level view | Few deployments; not packaged as usable software |
 | Open simulators | SUMO, MATSim, UXsim, CityFlow; JuPedSim and Vadere for pedestrians | Free, physically grounded | Engines, not decision systems |
 
@@ -438,6 +441,18 @@ reproduced here.
 4. **Uncertainty is rarely explicit**, and few systems decline to recommend.
 5. **Every deployment starts from scratch.** Bespoke calibration keeps
    integrated control out of reach for most cities and corridors.
+
+**Landscape re-check (30 Nov 2026).** Generality is no longer hypothetical:
+forecasting models now transfer zero-shot across cities, and single signal
+policies transfer to unseen networks with small losses. A perspective paper
+proposes a transportation world model with control actions as inputs (Yu et
+al., 2026). What we did not find, in a non-exhaustive search, is the
+combination Ripple targets: a model that answers *interventions* across
+*several levers*, with *drivers re-routing*, trained across many networks and
+tested on unseen ones, with physics and uncertainty built in. The main
+methodological difference from Yu et al. is the data source: they learn from
+passive history; Ripple learns intervention effects from a physics engine and
+calibrates on real data (section 3). Re-check this table at each phase exit.
 
 **Position.** Ripple should not compete with adaptive signal controllers at the
 junction. It sits above them as a network supervisor and analysis layer, and
@@ -710,3 +725,15 @@ of E0/E1 early would be a useful first signal to collaborators.
   calibration (linked in the audit).
 - Open tools: Eclipse SUMO, UXsim, MATSim, CityFlow, LibSignal, RESCO,
   JuPedSim, Vadere.
+- Yu, H., Jiang, B., Qu, X. & Li, L. (2026). Primitives and world model for
+  road transportation foundation models. *Communications in Transportation
+  Research* 6(3), 9640042. [doi:10.26599/COMMTR.2026.9640042](https://doi.org/10.26599/COMMTR.2026.9640042).
+- UrbanFM (2026), cross-city spatio-temporal foundation model:
+  [arXiv 2602.20677](https://arxiv.org/abs/2602.20677). OpenCity (2024):
+  [arXiv 2408.10269](https://arxiv.org/abs/2408.10269).
+- Transferable signal control: TransferLight
+  [arXiv 2412.09719](https://arxiv.org/abs/2412.09719); Unicorn
+  [arXiv 2503.11488](https://arxiv.org/abs/2503.11488); CROSS
+  [arXiv 2603.24930](https://arxiv.org/abs/2603.24930); composite
+  max-pressure RL [arXiv 2610.31037](https://arxiv.org/abs/2610.31037).
+- Alibaba City Brain: [vendor page](https://www.alibabacloud.com/ja/solutions/intelligence-brain/city).
