@@ -38,9 +38,10 @@ simulation validity, and the intended operator workflow anew.
 ### Current phase: Ripple Lab (from 28 Nov 2026)
 
 The next phase is research on network-wide, behaviour-aware traffic control,
-developed simulation-first in [`lab/`](lab/README.md) with its own environment
-and tracker. Its scope, method and roadmap are in
-[`docs/next-phase-scope-and-roadmap-2026-11-28.md`](docs/next-phase-scope-and-roadmap-2026-11-28.md).
+developed simulation-first in its own repository,
+[f1ymango/ripple-lab](https://github.com/f1ymango/ripple-lab) (moved from
+`lab/` on 2 Dec 2026, v0.1.0). Its scope, method and roadmap are in
+[`docs/roadmap.md`](https://github.com/f1ymango/ripple-lab/blob/main/docs/roadmap.md) there.
 It makes no claim about the alpha or about real roads.
 
 ## Credit
