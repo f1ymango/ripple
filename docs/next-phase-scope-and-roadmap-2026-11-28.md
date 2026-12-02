@@ -413,14 +413,15 @@ project learns that early and focuses accordingly.
 | Adaptive signal control | SCOOT, SCATS, ACS Lite, InSync, Surtrac | Decades of field deployment; real-time local optimisation | Mostly junction- or arterial-scale and signals-only; little reasoning about network-wide route response; proprietary |
 | Data-driven signal retiming | Google Project Green Light | Large scale without new hardware | Offline suggestions to engineers; signals only; closed |
 | Freeway management | ALINEA/HERO ramp metering, variable speed limits, lane control | Strong theory and proven gains | Usually one lever on one corridor; weak coordination with surface streets |
-| Integrated corridor management decision support | Dallas US-75, San Diego I-15; commercial online simulation (e.g. Aimsun Live) | Closest to Ripple: evaluates response plans with a live model | Expensive, bespoke calibration, pre-defined plan libraries, multi-year deployment (the 2026 brief cites USD 4–75M over ten years) |
+| Integrated corridor management decision support | Dallas US-75, San Diego I-15, Tennessee I-24 AI-DSS; commercial online simulation (e.g. Aimsun Live) | Closest to Ripple: evaluates response plans with a live model | Expensive, bespoke calibration, pre-defined plan libraries, multi-year deployment (the 2026 brief cites USD 4–75M over ten years) |
 | Real-time dynamic traffic assignment research | DynaMIT, DYNASMART | Estimation and prediction with route-choice behaviour | Heavy, ageing, not open or easy to extend |
 | Navigation apps | Google Maps, Waze, Apple Maps | Ubiquitous data and delivery | Optimise each driver separately; can cause the spillover Ripple aims to prevent; not accountable for the network |
 | City-scale data platforms | Alibaba City Brain (Hangzhou and other cities) | Citywide data fusion; real-time signal adjustment at scale | Built per city; signal-focused; reported gains (e.g. +15% speed in Xiaoshan) come from the vendor and press, not independent evaluation; closed |
 | Learned traffic forecasting | DCRNN, Graph WaveNet; foundation models OpenCity (2024) and UrbanFM (2026, 100+ cities, zero-shot to unseen cities) | Strong short-term prediction; cross-city generality now shown for forecasting | Trained on passive data; cannot answer intervention what-ifs; no control |
 | Transportation world model (concept) | Yu, Jiang, Qu and Li (2026), perspective paper | Closest conceptual neighbour to L2: state plus control actions (signals, route guidance, lane closures) to future states, for what-if analysis and control | Nothing built or tested. Learns end to end from historical data and explicitly abandons simulation, so it does not address how a model learns the effect of interventions that history rarely contains. No physics constraints, no explicit driver re-routing, no cross-network test, no benchmark, no uncertainty |
-| RL signal control research and benchmarks | CoLight, PressLight, MPLight; CityFlow, LibSignal, RESCO, sumo-rl | Open and fast to iterate | Signals only; mostly synthetic demand; few incidents; route choice rarely responds |
+| RL signal control research and benchmarks | CoLight, PressLight, MPLight; CityFlow, LibSignal, RESCO, sumo-rl, LightSim (2026), Sim2Signal (2026) | Open and fast to iterate | Signals only; mostly synthetic demand; few incidents; route choice rarely responds |
 | Universal (transferable) signal policies | TransferLight (2024), Unicorn (2025), CROSS (2026), composite max-pressure RL (2026: +2.4% delay zero-shot on an unseen city) | One policy for many networks; zero-shot transfer to unseen networks now demonstrated | Signals only; routes mostly fixed; no other levers; no ripple view |
+| Learned intervention evaluators | Graph-learning evaluator of incident response strategies, I-4 Orlando (GCN-LSTM trained on mesoscopic simulation); GNN-MPC for signals under incidents (2026) | Learn intervention effects from simulation, as Ripple's L2 does; fast enough for real-time ranking of responses | One corridor and one calibrated simulator, or signals only; no cross-network test or route response found |
 | Network control theory | Max-pressure, MFD perimeter control | Guarantees and network-level view | Few deployments; not packaged as usable software |
 | Open simulators | SUMO, MATSim, UXsim, CityFlow; JuPedSim and Vadere for pedestrians | Free, physically grounded | Engines, not decision systems |
 
@@ -453,6 +454,46 @@ tested on unseen ones, with physics and uncertainty built in. The main
 methodological difference from Yu et al. is the data source: they learn from
 passive history; Ripple learns intervention effects from a physics engine and
 calibrates on real data (section 3). Re-check this table at each phase exit.
+
+**Landscape re-check (2 Dec 2026, Phase 1 exit).** A non-exhaustive web
+search; sources read as abstracts and summaries only. New neighbours:
+
+- **LightSim** (Su and Deng, 2026, [arXiv 2602.21852](https://arxiv.org/abs/2602.21852)):
+  a pure-Python cell transmission model simulator with Gymnasium and
+  PettingZoo interfaces and seven built-in signal controllers, reported to
+  preserve SUMO's controller rankings. The closest neighbour to Ripple Lab's
+  benchmark tier. As far as found it is signals only (no ramp metering,
+  closures or route choice seen); check its repository before Ripple Lab's
+  public release, as a comparison or an adapter.
+- **Sim2Signal** (2026, [arXiv 2609.01676](https://arxiv.org/abs/2609.01676)):
+  a sim-to-real benchmark for learned signal control that splits the gap into
+  observation, action, transition and reward. Signals only; relevant to the
+  reality bridge (Phase 4).
+- **GNN-MPC under incidents** (2026, [arXiv 2611.27435](https://arxiv.org/abs/2611.27435)):
+  learned network dynamics inside model predictive signal control, with
+  incident information when available; reported ahead of fixed-time and
+  max-pressure. Close to L2 plus L4 in method; signals only, no route
+  response found.
+- **Graph-learning evaluator of incident response strategies**
+  ([TRID 2704258](https://trid.trb.org/View/2704258)): a GCN-LSTM trained on
+  mesoscopic simulation over incidents and responses (diversion, signal plan
+  changes) on the I-4 corridor, Orlando; reported to rank the simulation's
+  best response in its top three in 133 of 144 cases. The closest neighbour
+  to Ripple's method (learn intervention effects from a simulator), on one
+  corridor with one calibrated simulator; no cross-network test found.
+- **Tennessee I-24 AI-based decision support** (TDOT ATCMTD final report, July
+  2025): a deployed system recommending speed limits, lane control, message
+  signs and signal actions to the operations centre, with field evaluation.
+  A deployed example for the corridor-management row.
+
+The gap holds in the same form: no system found combines several levers,
+route response, training and testing across networks, physics and
+uncertainty. Two things have moved: learning intervention effects from
+simulation is now shown for one corridor and for signals, so Ripple's
+distinct claim rests on several levers and transfer to unseen networks; and
+LightSim overlaps Ripple Lab's benchmark for signals, so Ripple Lab's offer is
+the multi-lever set (metering, closures, speed limits, signals) with route
+choice and the capacity drop.
 
 **Position.** Ripple should not compete with adaptive signal controllers at the
 junction. It sits above them as a network supervisor and analysis layer, and
@@ -563,7 +604,8 @@ dependency.
 New work lives in [`lab/`](../lab/README.md) with its own `pyproject.toml` and
 environment, developed on short branches merged into `main` by pull request.
 The alpha stays in `src/` and under its tag. Whether `lab/` moves to its own
-repository is decided at the Phase 1 exit.
+repository is decided at the Phase 1 exit. *Decided 2 Dec 2026: it moves to
+its own repository at public release.*
 
 ### Phase 0 — Charter and headroom (closed 29 Nov 2026)
 
