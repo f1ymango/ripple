@@ -92,6 +92,8 @@ src/briefing/  F — GenAI #3: plan + metrics -> briefing.json
 src/console/   G — Streamlit operator console
 results/       ⭐ single source of truth for every number we present
 evidence/      ai-log/, interviews/, audit_log.jsonl
+lab/           post-2026 phase (Ripple Lab): own pyproject, .venv, tests,
+               results/ and tracker; see lab/README.md. Run its tests from lab/.
 ```
 
 ## 2026 competition ownership (historical)

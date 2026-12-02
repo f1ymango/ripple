@@ -35,6 +35,14 @@ dependencies will be carried into a future version. Before developing or
 deploying a new phase, review its data rights, dependency security, model and
 simulation validity, and the intended operator workflow anew.
 
+### Current phase: Ripple Lab (from 28 Nov 2026)
+
+The next phase is research on network-wide, behaviour-aware traffic control,
+developed simulation-first in [`lab/`](lab/README.md) with its own environment
+and tracker. Its scope, method and roadmap are in
+[`docs/next-phase-scope-and-roadmap-2026-11-28.md`](docs/next-phase-scope-and-roadmap-2026-11-28.md).
+It makes no claim about the alpha or about real roads.
+
 ## Credit
 
 The [team table](README.md#team-and-credit) names all five 2026 members and
